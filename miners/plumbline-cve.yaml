@@ -34,6 +34,91 @@ endpoints:
         - '*'
         description: CVE identifier, bare or inside free text — 'CVE-2021-44228' or 'cvss of
           cve-2021-44228?'. Year plus 4-7 digits.
+input_schema:
+  type: object
+  properties:
+    cve_id:
+      type: string
+      description: CVE identifier such as CVE-2021-44228, bare or inside text.
+      minLength: 1
+  required:
+  - cve_id
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One sentence with the value, scope, source and time.
+    confidence:
+      type: number
+      description: 0 to 1.
+      minimum: 0
+      maximum: 1
+    reason:
+      type: string
+      description: How the answer was reached, or why it was declined.
+    signal_status:
+      type: string
+      description: ok, not_served or error.
+      enum:
+      - ok
+      - not_served
+      - error
+    as_of:
+      type: string
+      description: ISO 8601 time of the answer.
+    evidence_sha256:
+      type: string
+      description: SHA-256 of the evidence behind the answer.
+    cve_id:
+      type: string
+      description: The CVE that was scored.
+    cvss_score:
+      type:
+      - number
+      - 'null'
+      description: CVSS base score, 0 to 10.
+      minimum: 0
+      maximum: 10
+    cvss_version:
+      type:
+      - string
+      - 'null'
+      description: CVSS version of the score.
+    severity:
+      type:
+      - string
+      - 'null'
+      description: Severity band.
+    vector:
+      type:
+      - string
+      - 'null'
+      description: CVSS vector string.
+    score_source:
+      type:
+      - string
+      - 'null'
+      description: Where the score came from.
+    other_scores:
+      type: array
+      description: Other published scores for the same CVE.
+      items:
+        type: object
+    known_exploited:
+      type:
+      - boolean
+      - 'null'
+      description: Whether CISA lists it as known exploited.
+    epss:
+      type:
+      - number
+      - 'null'
+      description: FIRST EPSS probability.
+  required:
+  - answer
+  - cvss_score
+  - signal_status
 errors:
   message_path: error
   status_path: signal_status

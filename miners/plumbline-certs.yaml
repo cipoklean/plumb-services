@@ -34,6 +34,96 @@ endpoints:
         description: Hostname to verify — bare ('example.com'), as a URL ('https://example.com/path'),
           or with an allowed port ('example.com:8443'). IP literals, localhost and private names
           are declines. Example 'example.com'.
+input_schema:
+  type: object
+  properties:
+    host:
+      type: string
+      description: Hostname, URL or host:port whose TLS certificate is checked.
+      minLength: 1
+      maxLength: 300
+  required:
+  - host
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One sentence with the value, scope, source and time.
+    confidence:
+      type: number
+      description: 0 to 1.
+      minimum: 0
+      maximum: 1
+    reason:
+      type: string
+      description: How the answer was reached, or why it was declined.
+    signal_status:
+      type: string
+      description: ok, not_served or error.
+      enum:
+      - ok
+      - not_served
+      - error
+    as_of:
+      type: string
+      description: ISO 8601 time of the answer.
+    evidence_sha256:
+      type: string
+      description: SHA-256 of the evidence behind the answer.
+    certificate_valid:
+      type:
+      - boolean
+      - 'null'
+      description: True when the chain is trusted, the dates are current and the hostname matches. Null when no
+        certificate could be read.
+    issuer:
+      type:
+      - string
+      - 'null'
+      description: Certificate issuer.
+    subject:
+      type:
+      - string
+      - 'null'
+      description: Certificate subject.
+    valid_from:
+      type:
+      - string
+      - 'null'
+      description: Start of validity.
+    valid_to:
+      type:
+      - string
+      - 'null'
+      description: End of validity.
+    days_remaining:
+      type:
+      - integer
+      - 'null'
+      description: Days until expiry; negative when expired.
+    hostname_match:
+      type:
+      - boolean
+      - 'null'
+      description: Whether the certificate covers the host.
+    chain_trusted:
+      type:
+      - boolean
+      - 'null'
+      description: Whether the chain ends at a trusted root; null when not established.
+    failure_code:
+      type:
+      - string
+      - 'null'
+      description: Why the certificate is not valid or could not be read.
+    revocation_checked:
+      type: boolean
+      description: Always false.
+  required:
+  - answer
+  - certificate_valid
+  - signal_status
 errors:
   message_path: error
   status_path: signal_status

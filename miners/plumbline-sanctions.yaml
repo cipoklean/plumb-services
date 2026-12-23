@@ -35,6 +35,78 @@ endpoints:
         description: Person or entity name in any order or case ('Vladimir Putin', 'PUTIN, Vladimir
           Vladimirovich', 'Bank Rossiya'), a vessel name or IMO number ('IMO 9151275'), or a crypto
           wallet address. Legal suffixes and diacritics are normalised away.
+input_schema:
+  type: object
+  properties:
+    name:
+      type: string
+      description: Person, organisation, vessel, IMO number or wallet address to screen.
+      minLength: 1
+      maxLength: 200
+  required:
+  - name
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One sentence with the value, scope, source and time.
+    confidence:
+      type: number
+      description: 0 to 1.
+      minimum: 0
+      maximum: 1
+    reason:
+      type: string
+      description: How the answer was reached, or why it was declined.
+    signal_status:
+      type: string
+      description: ok, not_served or error.
+      enum:
+      - ok
+      - not_served
+      - error
+    as_of:
+      type: string
+      description: ISO 8601 time of the answer.
+    evidence_sha256:
+      type: string
+      description: SHA-256 of the evidence behind the answer.
+    name:
+      type: string
+      description: The name that was screened.
+    matched:
+      type: boolean
+      description: Whether it matched a sanctions-list entry.
+    match_score:
+      type: number
+      description: Best match score, 0 to 1.
+      minimum: 0
+      maximum: 1
+    matches:
+      type: array
+      description: Matching entries with list, entry id and match type.
+      items:
+        type: object
+    possible_matches:
+      type: array
+      description: Near matches for manual review.
+      items:
+        type: object
+    lists:
+      type: array
+      description: Lists checked, with entry counts and times.
+      items:
+        type: object
+    lists_unavailable:
+      type: array
+      description: Lists that could not be used.
+      items:
+        type: string
+  required:
+  - answer
+  - matched
+  - signal_status
 errors:
   message_path: error
   status_path: signal_status
