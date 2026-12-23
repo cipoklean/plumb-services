@@ -1,0 +1,15 @@
+[Unit]
+Description=Plumbline Services — FX, certs, CVE and sanctions miner services
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ubuntu/plumb-services
+ExecStart=/usr/bin/node /home/ubuntu/plumb-services/src/server.mjs
+Environment=HOST=127.0.0.1
+Environment=PORT=8716
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

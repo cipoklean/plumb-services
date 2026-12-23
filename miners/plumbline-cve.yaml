@@ -1,0 +1,55 @@
+version: '1'
+kind: miner
+slug: plumbline-cve
+protocol: generic
+name: Plumbline CVE — CVSS scores from NVD and MITRE
+description: 'CVE scoring read from the two authoritative sources in parallel — the NVD API and
+  the MITRE CVE record — with a published selection precedence (NVD Primary v3.1/v3.0, CNA,
+  CISA-ADP, other v3; v4 or v2 only with explicit disclosure that no v3 score exists), source
+  cross-checking, and best-effort CISA KEV and FIRST EPSS enrichment. Rejected, reserved, unknown
+  or unscored identifiers are explained declines with a null score, never a fabricated number.
+  This product uses the NVD API but is not endorsed or certified by the NVD.'
+base_url: https://plumbline.158.180.57.167.sslip.io/cve
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 2
+cache_ttl_sec: 0
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/score
+  external_path: /v1/score
+  method: GET
+  description: CVSS base score of a CVE from NVD and MITRE with the selection precedence
+    disclosed, other published scores listed, and KEV/EPSS enrichment when available. Accepts
+    the bare identifier or free text containing it.
+  intents:
+  - CVE_LOOKUP_CVSS
+  params:
+    query:
+      required:
+      - name: cve_id
+        type: string
+        intents:
+        - '*'
+        description: CVE identifier, bare or inside free text — 'CVE-2021-44228' or 'cvss of
+          cve-2021-44228?'. Year plus 4-7 digits.
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - CVE_LOOKUP_CVSS
+intent_mapping:
+  CVE_LOOKUP_CVSS:
+    endpoint: /v1/score
+    output:
+      cvss_score:
+        path: cvss_score
+        unit: points out of 10

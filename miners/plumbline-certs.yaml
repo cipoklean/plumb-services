@@ -1,0 +1,57 @@
+version: '1'
+kind: miner
+slug: plumbline-certs
+protocol: generic
+name: Plumbline Certs — live TLS certificate verification
+description: 'Certificate verification by real TLS handshake: resolves the host through public
+  resolvers with strict SSRF refusal of non-public addresses, connects pinned to the validated
+  address with correct SNI, and reports chain trust against Mozilla roots, validity dates,
+  hostname match, SANs, protocol and days remaining. Unreachable or unresolvable hosts are
+  explained declines with a null verdict — never a fabricated valid or invalid.'
+base_url: https://plumbline.158.180.57.167.sslip.io/certs
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 5
+cache_ttl_sec: 0
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/verify
+  external_path: /v1/verify
+  method: GET
+  description: Verify the TLS certificate of a host by live handshake. Valid means chain trusted
+    to Mozilla roots, in date, and hostname matching. Accepts bare hostnames, URLs, host:port
+    (ports 443, 8443, 465, 993, 995, 636, 853) and internationalized names.
+  intents:
+  - SSL_VERIFICATION_CERT
+  params:
+    query:
+      required:
+      - name: host
+        type: string
+        intents:
+        - '*'
+        description: Hostname to verify — bare ('example.com'), as a URL ('https://example.com/path'),
+          or with an allowed port ('example.com:8443'). IP literals, localhost and private names
+          are declines. Example 'example.com'.
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - SSL_VERIFICATION_CERT
+intent_mapping:
+  SSL_VERIFICATION_CERT:
+    endpoint: /v1/verify
+    input:
+      host:
+        from: host
+    output:
+      certificate_valid:
+        path: certificate_valid

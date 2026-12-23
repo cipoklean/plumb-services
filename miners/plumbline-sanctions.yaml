@@ -1,0 +1,66 @@
+version: '1'
+kind: miner
+slug: plumbline-sanctions
+protocol: generic
+name: Plumbline Sanctions — multi-list sanctions screening
+description: 'Sanctions screening against five public lists — OFAC SDN, OFAC Consolidated non-SDN,
+  UN consolidated, EU FSF and the UK sanctions list — refreshed every six hours with atomic swaps,
+  count-drop guards and fail-closed staleness rules. Exact, partial-token and calibrated
+  Jaro-Winkler fuzzy matching over names and aliases, exact-match digital-currency addresses from
+  OFAC remarks, and vessels by name or IMO number. Every hit is disclosed as a screening hit, not
+  proof of identity; every clear names the lists actually checked.'
+base_url: https://plumbline.158.180.57.167.sslip.io/sanctions
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 5
+cache_ttl_sec: 0
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/screen
+  external_path: /v1/screen
+  method: GET
+  description: Screen a person, entity, vessel or crypto wallet address against the OFAC SDN,
+    OFAC Consolidated, UN, EU and UK sanctions lists. Returns matches with scores and match type,
+    near matches for manual review, and the lists actually consulted.
+  intents:
+  - SANCTIONS_SCREENING_MATCH_GENERAL
+  params:
+    query:
+      required:
+      - name: name
+        type: string
+        intents:
+        - '*'
+        description: Person or entity name in any order or case ('Vladimir Putin', 'PUTIN, Vladimir
+          Vladimirovich', 'Bank Rossiya'), a vessel name or IMO number ('IMO 9151275'), or a crypto
+          wallet address. Legal suffixes and diacritics are normalised away.
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - SANCTIONS_SCREENING_MATCH_GENERAL
+intent_mapping:
+  SANCTIONS_SCREENING_MATCH_GENERAL:
+    endpoint: /v1/screen
+    input:
+      name:
+        from: name
+    output:
+      name:
+        path: name
+      matched:
+        path: matched
+      matches:
+        path: matches
+      lists:
+        path: lists
+      match_score:
+        path: match_score

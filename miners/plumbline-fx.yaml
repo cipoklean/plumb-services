@@ -1,0 +1,122 @@
+version: '1'
+kind: miner
+slug: plumbline-fx
+protocol: generic
+name: Plumbline FX — multi-source fiat exchange rates per USD
+description: 'Fiat exchange-rate intelligence built from independent public sources: live rates
+  from Coinbase and Kraken plus daily reference rates from the European Central Bank and
+  Exchange Rate API, combined as a median with an explicit quorum-confidence model — every answer
+  states the median rate per 1 USD, each contributing source value, and whether sources agree.
+  Crypto assets, unknown codes and degenerate inputs are explained declines, never fabricated numbers.'
+base_url: https://plumbline.158.180.57.167.sslip.io/fx
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 5
+cache_ttl_sec: 0
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/rate
+  external_path: /v1/rate
+  method: GET
+  description: Median exchange rate of a fiat currency per 1 US dollar, from independent public
+    sources with per-source values and quorum disclosure. Accepts ISO-4217 codes in any case,
+    currency names, and pair forms (USD/EUR, EUR/USD, EURUSD).
+  intents:
+  - FX_NOW_EUR
+  - FX_NOW_CAD
+  - FX_NOW_SEK
+  params:
+    query:
+      required:
+      - name: currency
+        type: string
+        intents:
+        - '*'
+        description: Fiat currency quoted per US dollar — ISO-4217 code in any case ('EUR', 'sek'),
+          a currency name ('euro', 'canadian dollar', 'swedish krona', 'pound', 'yen'), or a pair
+          form ('USD/EUR', 'EUR/USD', 'EURUSD'). Crypto assets and unknown codes are declines.
+- path: /v1/convert
+  external_path: /v1/convert
+  method: GET
+  description: Convert an amount between two fiat currencies at the median cross rate, with the
+    rate and sources disclosed.
+  intents:
+  - CURRENCY_EXCHANGE_CONVERT
+  params:
+    query:
+      required:
+      - name: from_currency
+        type: string
+        intents:
+        - '*'
+        description: Source currency — ISO-4217 code, name or pair form (same rules as the rate
+          endpoint). Example 'USD'.
+      - name: to_currency
+        type: string
+        intents:
+        - '*'
+        description: Target currency — ISO-4217 code, name or pair form. Example 'EUR'.
+      optional:
+      - name: amount
+        type: number
+        intents:
+        - '*'
+        description: Amount to convert in the source currency. Default 1; must be finite, >= 0
+          and <= 1e15. Example 100.
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - FX_NOW_EUR
+  - FX_NOW_CAD
+  - FX_NOW_SEK
+  - CURRENCY_EXCHANGE_CONVERT
+intent_mapping:
+  FX_NOW_EUR:
+    endpoint: /v1/rate
+    input:
+      currency:
+        from: currency
+    output:
+      rate:
+        path: rate
+        unit: '{key} per USD'
+  FX_NOW_CAD:
+    endpoint: /v1/rate
+    input:
+      currency:
+        from: currency
+    output:
+      rate:
+        path: rate
+        unit: '{key} per USD'
+  FX_NOW_SEK:
+    endpoint: /v1/rate
+    input:
+      currency:
+        from: currency
+    output:
+      rate:
+        path: rate
+        unit: '{key} per USD'
+  CURRENCY_EXCHANGE_CONVERT:
+    endpoint: /v1/convert
+    input:
+      from_currency:
+        from: from_currency
+      to_currency:
+        from: to_currency
+      amount:
+        from: amount
+    output:
+      converted_amount:
+        path: converted_amount
+        unit: '{key}'
