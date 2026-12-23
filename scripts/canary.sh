@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Checks each public service against facts that do not change, from outside the host.
+set -uo pipefail
+B="${BASE_URL:-https://plumbline.158.180.57.167.sslip.io}"; fail=0
+check() {
+  local name="$1" path="$2" expr="$3" body
+  body="$(curl -sS --max-time 25 "$B$path" 2>&1)" || { echo "FAIL $name (transport): ${body:0:160}"; fail=$((fail+1)); return; }
+  if jq -e "$expr" >/dev/null 2>&1 <<<"$body"; then echo "PASS $name"; else echo "FAIL $name: ${body:0:240}"; fail=$((fail+1)); fi
+}
+check "fx rate EUR"               "/fx/v1/rate?currency=EUR"                                    '.signal_status=="ok" and .rate>0.5 and .rate<1.5 and (.sources|length)>=2'
+check "fx convert 100 USD to JPY" "/fx/v1/convert?from_currency=USD&to_currency=JPY&amount=100" '.signal_status=="ok" and .converted_amount>5000 and .converted_amount<40000'
+check "fx declines BTC"           "/fx/v1/rate?currency=BTC"                                    '.signal_status=="not_served" and .rate==null'
+check "certs valid"               "/certs/v1/verify?host=github.com"                            '.certificate_valid==true'
+check "certs expired"             "/certs/v1/verify?host=expired.badssl.com"                    '.certificate_valid==false and .failure_code=="expired"'
+check "certs refuses private"     "/certs/v1/verify?host=127.0.0.1.nip.io"                      '.certificate_valid==null and .failure_code=="non_public_address"'
+check "cve score"                 "/cve/v1/score?cve_id=CVE-2021-44228"                         '.cvss_score==10'
+check "sanctions match"           "/sanctions/v1/screen?name=Bank%20Rossiya"                    '.matched==true and .match_score==1'
+check "sanctions no match"        "/sanctions/v1/screen?name=Angela%20Merkel"                   '.matched==false and (.lists|length)==5 and (.lists_unavailable|length)==0'
+echo "canary: $fail failed"; [ "$fail" -eq 0 ]

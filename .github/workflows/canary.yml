@@ -1,0 +1,11 @@
+name: Public endpoint canary
+on:
+  schedule: [{ cron: "23 */3 * * *" }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/canary.sh

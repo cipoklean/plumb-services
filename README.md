@@ -96,6 +96,7 @@ src/sanctions.mjs        list loading, refresh and screening
 src/sanctions-core.mjs   parsing, normalisation and matching
 miners/                  one Telegraph descriptor per service
 test/                    offline tests
+scripts/canary.sh        checks the public endpoints from outside the host
 plumb-services.service   systemd user unit
 ```
 
@@ -104,6 +105,7 @@ plumb-services.service   systemd user unit
 ```bash
 node src/server.mjs      # Node 20+, 127.0.0.1:8716
 npm test
+bash scripts/canary.sh   # checks the public endpoints
 ```
 
 The first start downloads about 95 MB of sanctions lists. Screening returns 503 until OFAC SDN is loaded.
