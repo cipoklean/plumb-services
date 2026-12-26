@@ -78,7 +78,7 @@ Every route also accepts a JSON `POST` with the same fields. Each service has it
 
 ## Engineering Highlights
 
-- 97 offline tests, with no network access. The certificate tests use locally generated expired, self-signed and wrong-host certificates.
+- 100 offline tests, with no network access. The certificate tests use locally generated expired, self-signed and wrong-host certificates.
 - All 1,065 addresses in OFAC's SDN XML are found, including those split between the main file and its overflow file.
 - A sanctions query took between 59 and 209 ms uncached on a 2-core VM (21 names, 23 December 2026).
 - Memory with all five lists loaded: about 267 MB.
