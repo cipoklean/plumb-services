@@ -50,7 +50,7 @@ one of three outcomes
 
 **CVE.** Order of preference: NVD primary v3.1, NVD primary v3.0, the CNA's v3 score, CISA-ADP v3, any other v3. A v4 or v2 score is used only when no v3 score exists, and the answer says that.
 
-**Sanctions.** A name matches when it equals a listed name or alias in any word order, when every word of a query with two or more words appears in a listed person's name, when it is the start of a listed organisation's name and is not just generic words such as "First Bank", or when it is a very close spelling. Weaker similarities are returned as `possible_matches` with `matched: false`. Wallet addresses are compared exactly, against OFAC only.
+**Sanctions.** A name matches when it equals a listed name or alias in any word order, when every word of a query with two or more words appears in a listed person's name and the listed name has at most one extra word, when it is the start of a listed organisation's name and is not just generic words such as "First Bank", or when it is a very close spelling. Weaker similarities are returned as `possible_matches` with `matched: false`. Wallet addresses are compared exactly, against OFAC only.
 
 ## Try It in 5 Minutes
 
