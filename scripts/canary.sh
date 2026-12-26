@@ -17,7 +17,7 @@ check "cve score"                 "/cve/v1/score?cve_id=CVE-2021-44228"         
 check "sanctions match"           "/sanctions/v1/screen?name=Bank%20Rossiya"                    '.matched==true and .match_score==1'
 check "sanctions no match"        "/sanctions/v1/screen?name=Angela%20Merkel"                   '.matched==false and (.lists|length)==5 and (.lists_unavailable|length)==0'
 check "asx BHP price"            "/asx/v1/price?ticker=BHP"                                    '.signal_status=="ok" and .price_aud>1 and .currency=="AUD"'
-check "asx unknown decline"      "/asx/v1/price?ticker=NOTAREALTICKER"                        '.signal_status=="not_served" and .price_aud==null'
+check "asx unknown decline"      "/asx/v1/price?ticker=NOTREAL"                              '.signal_status=="not_served" and .price_aud==null'
 check "dns A record"             "/dns/v1/lookup?name=example.com&record_type=A"             '.signal_status=="ok" and .has_record==true'
 check "dns NXDOMAIN"             "/dns/v1/lookup?name=does-not-exist-plumbline-2026.example&record_type=A" '.signal_status=="ok" and .has_record==false'
 check "email security MX"        "/dns/v1/email-security?domain=gmail.com&record_type=MX"    '.lookup_ok==true'
