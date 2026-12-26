@@ -313,7 +313,13 @@ export function matchNameAgainst(prep, nameForms, { entityType = "entity" } = {}
       // least one non-generic query token. Containment is impossible when the
       // listed name has fewer tokens.
       const nfSet = nf.tokenSet || (nf.tokenSet = new Set(nf.tokens));
-      if (nf.tokens.length >= (prep.uniqueCount || (prep.uniqueCount = new Set(prep.tokens).size)) && prep.tokens.every((t) => nfSet.has(t))) {
+      // A two-word query is not a match just because both names appear in a
+      // four-word listing: "Maria Garcia" must not hit
+      // "GARCIA DURAN, Maria Del Rosario", and "North Korea" must not hit
+      // "NORTH KOREA'S FOREIGN TRADE BANK". Partial matches allow at most one
+      // extra listing token (a middle name or second surname).
+      const tokenCountOk = nf.tokens.length <= prep.tokens.length + 1;
+      if (tokenCountOk && nf.tokens.length >= (prep.uniqueCount || (prep.uniqueCount = new Set(prep.tokens).size)) && prep.tokens.every((t) => nfSet.has(t))) {
         let qualifies = true;
         if (entityType !== "individual") {
           const contiguousStart = nf.tokens.length >= prep.tokens.length

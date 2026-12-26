@@ -65,6 +65,40 @@ test("sanctions: rule (b) partial — subset of tokens", () => {
   assert.ok(out.matches[0].score >= 0.95);
 });
 
+test("sanctions: two-token common name does not hit a longer listing", () => {
+  seedAllLists();
+  _setListForTests("ofac_cons", [{
+    id: "c-mg", name: "GARCIA DURAN, Maria Del Rosario", aliases: [],
+    type: "individual", programs: [], remarks: "", wallets: [], imo: [],
+  }]);
+  const out = screenName("Maria Garcia");
+  assert.equal(out.matched, false);
+  assert.equal(out.matches.length, 0);
+});
+
+test("sanctions: short entity query does not hit a longer alias", () => {
+  seedAllLists();
+  _setListForTests("ofac_cons", [{
+    id: "c-kp", name: "FOREIGN TRADE BANK OF THE DPRK",
+    aliases: ["NORTH KOREA'S FOREIGN TRADE BANK"],
+    type: "entity", programs: [], remarks: "", wallets: [], imo: [],
+  }]);
+  const out = screenName("North Korea");
+  assert.equal(out.matched, false);
+  assert.equal(out.matches.length, 0);
+});
+
+test("sanctions: one extra listing token still partial-matches", () => {
+  seedAllLists();
+  _setListForTests("ofac_cons", [{
+    id: "c-hc", name: "CLINTON, Hillary Rodham", aliases: [],
+    type: "individual", programs: [], remarks: "", wallets: [], imo: [],
+  }]);
+  const out = screenName("Hillary Clinton");
+  assert.equal(out.matched, true);
+  assert.equal(out.matches[0].match_type, "partial_name");
+});
+
 test("sanctions: rule (c) fuzzy — small typo on same token count", () => {
   seedAllLists();
   const out = screenName("Rosnefto Oil"); // one added char in a long token: JW 0.98, pairs >= 0.85
