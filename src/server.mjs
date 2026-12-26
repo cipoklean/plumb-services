@@ -1,7 +1,8 @@
-// server.mjs — plumb-services HTTP surface. One process, four independent
-// miner services mounted by prefix: /fx, /certs, /cve, /sanctions. GET and
-// strict-JSON POST on business routes; unknown paths 404; wrong methods 405.
-// Logs carry request id, path, result class and latency — never raw query text.
+// server.mjs — plumb-services HTTP surface. One process, eight independent
+// miner services mounted by prefix: /fx, /certs, /cve, /sanctions, /asx,
+// /dns, /weather and /registry. GET and strict-JSON POST on business routes;
+// unknown paths 404; wrong methods 405. Logs carry request id, path, result
+// class and latency — never raw query text.
 
 import http from "node:http";
 import { randomUUID } from "node:crypto";
@@ -10,6 +11,10 @@ import { rateHandler, convertHandler, fxHealth } from "./fx.mjs";
 import { verifyHost, certsHealth } from "./certs.mjs";
 import { lookupCve, cveHealth } from "./cve.mjs";
 import { screenName, initSanctions, sanctionsHealth } from "./sanctions.mjs";
+import { priceHandler, asxHealth } from "./asx.mjs";
+import { lookupHandler, emailSecurityHandler, dnsHealth } from "./dns.mjs";
+import { temperatureHandler, weatherHealth } from "./weather.mjs";
+import { lookupCompany, registryHealth } from "./registry.mjs";
 
 const PORT = Number(process.env.PORT || 8716);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -110,6 +115,48 @@ const ROUTES = [
     paramKeys: { "/sanctions/v1/screen": ["name"] },
     health: sanctionsHealth,
     healthExtra: () => ({ service: "plumbline-sanctions" }),
+  },
+  {
+    service: "asx",
+    paths: ["/asx/v1/price"],
+    healthPaths: ["/asx/health"],
+    handle: async (_p, params) => priceHandler({ ticker: params.ticker }),
+    paramKeys: { "/asx/v1/price": ["ticker"] },
+    health: asxHealth,
+    healthExtra: () => ({ service: "plumbline-asx" }),
+  },
+  {
+    service: "dns",
+    paths: ["/dns/v1/lookup", "/dns/v1/email-security"],
+    healthPaths: ["/dns/health"],
+    handle: async (pathname, params) => {
+      if (pathname === "/dns/v1/lookup") return lookupHandler({ name: params.name, record_type: params.record_type });
+      return emailSecurityHandler({ domain: params.domain, record_type: params.record_type });
+    },
+    paramKeys: {
+      "/dns/v1/lookup": ["name", "record_type"],
+      "/dns/v1/email-security": ["domain", "record_type"],
+    },
+    health: dnsHealth,
+    healthExtra: () => ({ service: "plumbline-dns" }),
+  },
+  {
+    service: "weather",
+    paths: ["/weather/v1/temperature"],
+    healthPaths: ["/weather/health"],
+    handle: async (_p, params) => temperatureHandler({ location: params.location }),
+    paramKeys: { "/weather/v1/temperature": ["location"] },
+    health: weatherHealth,
+    healthExtra: () => ({ service: "plumbline-weather" }),
+  },
+  {
+    service: "registry",
+    paths: ["/registry/v1/company"],
+    healthPaths: ["/registry/health"],
+    handle: async (_p, params) => lookupCompany({ company: params.company, jurisdiction: params.jurisdiction }),
+    paramKeys: { "/registry/v1/company": ["company", "jurisdiction"] },
+    health: registryHealth,
+    healthExtra: () => ({ service: "plumbline-registry" }),
   },
 ];
 

@@ -1,0 +1,183 @@
+version: '1'
+kind: miner
+slug: plumbline-registry
+protocol: generic
+name: Plumbline Registry — company registration status from GLEIF
+description: 'Company registration status from the GLEIF LEI register, filtered by legal name
+  and country or fetched directly by 20-character LEI. Common legal-form abbreviations are
+  expanded for matching, and a name is accepted only when it matches the registered legal name
+  after normalisation. The answer returns the registered name, registration number, jurisdiction,
+  address, incorporation date and an explicit active flag; no exact match is an explained decline.'
+base_url: https://plumbline.158.180.57.167.sslip.io/registry
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 5
+cache_ttl_sec: 300
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/company
+  external_path: /v1/company
+  method: GET
+  description: Look up a company in GLEIF by full legal name and ISO country, or by LEI. Returns
+    active true only for an entity whose GLEIF status is ACTIVE, with the registered legal name,
+    registration number, jurisdiction, address and incorporation date.
+  intents:
+  - CORPORATE_REGISTRY_LOOKUP_GENERAL
+  params:
+    query:
+      required:
+      - name: company
+        type: string
+        intents:
+        - '*'
+        description: Full registered legal name such as Apple Inc., BHP Group Limited or Siemens
+          AG, or a 20-character LEI. Common abbreviations are expanded for matching; an
+          ambiguous or partial name is a decline.
+      - name: jurisdiction
+        type: string
+        intents:
+        - '*'
+        description: ISO 3166-1 country code such as US, GB, AU, DE or JP, a country name, or
+          a country subdivision such as US-CA. Required by the intent even when an LEI is used.
+input_schema:
+  type: object
+  properties:
+    company:
+      type: string
+      description: Full legal name or 20-character LEI.
+      minLength: 2
+      maxLength: 200
+    jurisdiction:
+      type: string
+      description: ISO country code, country name or subdivision such as US-CA.
+      minLength: 2
+      maxLength: 64
+  required:
+  - company
+  - jurisdiction
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One sentence with the value, scope, source and time.
+    confidence:
+      type: number
+      description: 0 to 1.
+      minimum: 0
+      maximum: 1
+    reason:
+      type: string
+      description: How the answer was reached, or why it was declined.
+    signal_status:
+      type: string
+      description: ok, not_served or error.
+      enum:
+      - ok
+      - not_served
+      - error
+    as_of:
+      type: string
+      description: ISO 8601 time of the answer.
+    evidence_sha256:
+      type: string
+      description: SHA-256 of the evidence behind the answer.
+    legal_name:
+      type:
+      - string
+      - 'null'
+      description: Registered legal name from GLEIF.
+    registration_id:
+      type:
+      - string
+      - 'null'
+      description: Registry registration number, or the LEI when the register has no separate number.
+    active:
+      type:
+      - boolean
+      - 'null'
+      description: True only when the GLEIF entity status is ACTIVE.
+    entity_status:
+      type:
+      - string
+      - 'null'
+      description: GLEIF entity status such as ACTIVE or INACTIVE.
+    jurisdiction:
+      type:
+      - string
+      - 'null'
+      description: GLEIF jurisdiction of the entity, such as US-CA.
+    requested_jurisdiction:
+      type: string
+      description: The country or subdivision supplied by the caller.
+    country:
+      type:
+      - string
+      - 'null'
+      description: ISO country code of the registered address.
+    registered_address:
+      type:
+      - string
+      - 'null'
+      description: Registered legal address.
+    incorporated:
+      type:
+      - string
+      - 'null'
+      description: Entity creation date, or initial LEI registration date when creation date is absent.
+    incorporated_basis:
+      type:
+      - string
+      - 'null'
+      description: Which GLEIF date was used for incorporated.
+    registration_status:
+      type:
+      - string
+      - 'null'
+      description: GLEIF LEI registration status such as ISSUED.
+    lei:
+      type:
+      - string
+      - 'null'
+      description: GLEIF Legal Entity Identifier.
+    last_update:
+      type:
+      - string
+      - 'null'
+      description: Last update reported by GLEIF.
+    source:
+      type: string
+      description: Upstream source name.
+  required:
+  - answer
+  - active
+  - signal_status
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - CORPORATE_REGISTRY_LOOKUP_GENERAL
+intent_mapping:
+  CORPORATE_REGISTRY_LOOKUP_GENERAL:
+    endpoint: /v1/company
+    input:
+      company:
+        from: company
+      jurisdiction:
+        from: jurisdiction
+    output:
+      active:
+        path: active
+        unit: boolean
+      legal_name:
+        path: legal_name
+      registration_id:
+        path: registration_id

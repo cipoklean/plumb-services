@@ -1,0 +1,160 @@
+version: '1'
+kind: miner
+slug: plumbline-weather
+protocol: generic
+name: Plumbline Weather — current air temperature
+description: 'Current air temperature from Open-Meteo, in degrees Celsius. A city name is
+  geocoded first so the answer names the resolved place, country and coordinates rather than
+  echoing the query text; latitude,longitude is accepted directly. Unknown places are explained
+  declines with a null temperature, and upstream failures are errors, never made-up readings.'
+base_url: https://plumbline.158.180.57.167.sslip.io/weather
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 5
+cache_ttl_sec: 300
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/temperature
+  external_path: /v1/temperature
+  method: GET
+  description: Current air temperature at a city or coordinate pair, with the resolved place,
+    country, latitude, longitude, observation time and timezone. Cities are geocoded through
+    Open-Meteo; unknown names are declines.
+  intents:
+  - WEATHER_CHECK_TEMPERATURE
+  params:
+    query:
+      required:
+      - name: location
+        type: string
+        intents:
+        - '*'
+        description: City name such as London, Karachi or Tokyo, or a latitude,longitude pair
+          such as 51.5074,-0.1278. Coordinates are validated before the weather call.
+input_schema:
+  type: object
+  properties:
+    location:
+      type: string
+      description: City name or latitude,longitude pair.
+      minLength: 1
+      maxLength: 120
+  required:
+  - location
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One sentence with the value, scope, source and time.
+    confidence:
+      type: number
+      description: 0 to 1.
+      minimum: 0
+      maximum: 1
+    reason:
+      type: string
+      description: How the answer was reached, or why it was declined.
+    signal_status:
+      type: string
+      description: ok, not_served or error.
+      enum:
+      - ok
+      - not_served
+      - error
+    as_of:
+      type: string
+      description: ISO 8601 time of the answer.
+    evidence_sha256:
+      type: string
+      description: SHA-256 of the evidence behind the answer.
+    temperature_c:
+      type:
+      - number
+      - 'null'
+      description: Current air temperature in degrees Celsius.
+      minimum: -90
+      maximum: 60
+    resolved_place:
+      type:
+      - string
+      - 'null'
+      description: Place actually measured, such as London, England, United Kingdom.
+    requested_location:
+      type: string
+      description: The location text supplied by the caller.
+    name:
+      type:
+      - string
+      - 'null'
+      description: Resolved city name.
+    admin1:
+      type:
+      - string
+      - 'null'
+      description: Resolved first-level administrative area.
+    country:
+      type:
+      - string
+      - 'null'
+      description: Resolved country name.
+    country_code:
+      type:
+      - string
+      - 'null'
+      description: Resolved ISO country code.
+    latitude:
+      type:
+      - number
+      - 'null'
+      description: Resolved latitude.
+    longitude:
+      type:
+      - number
+      - 'null'
+      description: Resolved longitude.
+    observed_at:
+      type:
+      - string
+      - 'null'
+      description: Observation time reported by Open-Meteo, in the place's timezone.
+    timezone:
+      type:
+      - string
+      - 'null'
+      description: Timezone used by Open-Meteo.
+    utc_offset_seconds:
+      type:
+      - number
+      - 'null'
+      description: UTC offset of the observation time.
+    source:
+      type: string
+      description: Upstream source name.
+  required:
+  - answer
+  - temperature_c
+  - signal_status
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - WEATHER_CHECK_TEMPERATURE
+intent_mapping:
+  WEATHER_CHECK_TEMPERATURE:
+    endpoint: /v1/temperature
+    input:
+      location:
+        from: location
+    output:
+      temperature_c:
+        path: temperature_c
+        unit: degrees Celsius

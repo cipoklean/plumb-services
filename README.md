@@ -1,11 +1,11 @@
 # Plumbline Services
 
-**Four checkable answers for agents: exchange rates, TLS certificates, CVE scores and sanctions screening.**
+**Eight checkable answers for agents: exchange rates, TLS certificates, CVE scores, sanctions screening, ASX prices, DNS records, current temperatures and corporate-registry status.**
 
-> An agent that asks "is this supplier sanctioned?" or "is this certificate valid?" needs the source and the time, not just a yes or no. Each service here reads the public source directly, says what it read and when, and declines with a reason when it cannot answer.
+> An agent that asks "is this supplier sanctioned?", "what is BHP trading at?" or "is this company still active?" needs the source and the time, not just a yes or no. Each service here reads the public source directly, says what it read and when, and declines with a reason when it cannot answer.
 
 - **Track:** Telegraph Hackathon Season II Part 2, Track 01 (Miners / Providers)
-- **Services:** `plumbline-fx`, `plumbline-certs`, `plumbline-cve`, `plumbline-sanctions`
+- **Services:** `plumbline-fx`, `plumbline-certs`, `plumbline-cve`, `plumbline-sanctions`, `plumbline-asx`, `plumbline-dns`, `plumbline-weather`, `plumbline-registry`
 - **Descriptors:** [`miners/`](miners)
 - **Network:** Telegraph testnet, Ethereum Sepolia
 
@@ -27,6 +27,10 @@ src/server.mjs      route by prefix, validate input, 25 s deadline
    +-- /certs      public DNS -> address check -> TLS handshake on that address
    +-- /cve        NVD + CVE.org together -> fixed order of preference
    +-- /sanctions  OFAC SDN, OFAC non-SDN, UN, EU, UK, refreshed every 6 h
+   +-- /asx        Yahoo Finance chart -> AUD quote, ASX exchange only
+   +-- /dns        Google DoH -> Cloudflare DoH fallback
+   +-- /weather    Open-Meteo geocoding -> current temperature_2m
+   +-- /registry   GLEIF LEI records by legal name + country, or by LEI
    |
    v
 one of three outcomes
@@ -43,6 +47,10 @@ one of three outcomes
 | `plumbline-certs` | `SSL_VERIFICATION_CERT` | `certificate_valid` | `src/certs.mjs` |
 | `plumbline-cve` | `CVE_LOOKUP_CVSS` | `cvss_score` | `src/cve.mjs` |
 | `plumbline-sanctions` | `SANCTIONS_SCREENING_MATCH_GENERAL` | `matched` | `src/sanctions.mjs`, `src/sanctions-core.mjs` |
+| `plumbline-asx` | `STOCK_PRICE_ASX_EQUITY` | `price_aud` | `src/asx.mjs` |
+| `plumbline-dns` | `DNS_RECORD_LOOKUP_GENERAL`, `EMAIL_SECURITY_GENERAL` | `has_record`, `lookup_ok` | `src/dns.mjs` |
+| `plumbline-weather` | `WEATHER_CHECK_TEMPERATURE` | `temperature_c` | `src/weather.mjs` |
+| `plumbline-registry` | `CORPORATE_REGISTRY_LOOKUP_GENERAL` | `active` | `src/registry.mjs` |
 
 **FX.** The median of the sources that answered. Confidence is 0.97 when two or more sources are within 0.5% of the median, 0.85 within 1%, and 0.6 otherwise. Each source's own value and time are returned.
 
@@ -51,6 +59,14 @@ one of three outcomes
 **CVE.** Order of preference: NVD primary v3.1, NVD primary v3.0, the CNA's v3 score, CISA-ADP v3, any other v3. A v4 or v2 score is used only when no v3 score exists, and the answer says that.
 
 **Sanctions.** A name matches when it equals a listed name or alias in any word order, when every word of a query with two or more words appears in a listed person's name and the listed name has at most one extra word, when it is the start of a listed organisation's name and is not just generic words such as "First Bank", or when it is a very close spelling. Weaker similarities are returned as `possible_matches` with `matched: false`. Wallet addresses are compared exactly, against OFAC only.
+
+**ASX.** Accepts `BHP`, `BHP.AX` and `ASX:BHP` as the same ticker. A quote is served only when Yahoo Finance reports currency AUD and exchange ASX. Unknown tickers, and symbols that resolve outside the ASX, return `price_aud: null` with the source's reason.
+
+**DNS.** Google Public DNS is tried first and Cloudflare is the fallback. `has_record` is true only for DNS Status 0 with at least one answer record. `lookup_ok` on `/v1/email-security` is true only for Status 0 (NOERROR), even when the answer is empty; NXDOMAIN returns false. `SPF` and `DMARC` are accepted as email aliases and mapped to the correct TXT name.
+
+**Weather.** A city name is geocoded first, so the answer names the resolved place and coordinates. `latitude,longitude` bypasses geocoding. The temperature is Open-Meteo's current `temperature_2m` in Celsius; an unknown place returns `temperature_c: null`.
+
+**Registry.** GLEIF records are filtered by full legal name and country, or fetched directly by a 20-character LEI. Common legal forms such as `AG`, `Ltd` and `Inc` are expanded for matching. A partial or ambiguous name is declined rather than guessed. `active` is true only when the GLEIF entity status is `ACTIVE`.
 
 ## Try It in 5 Minutes
 
@@ -63,6 +79,11 @@ curl -s "$B/certs/v1/verify?host=127.0.0.1.nip.io"          # refused: private a
 curl -s "$B/cve/v1/score?cve_id=CVE-2021-44228"             # 10.0
 curl -s "$B/sanctions/v1/screen?name=Bank%20Rossiya"        # matched: true
 curl -s "$B/sanctions/v1/screen?name=First%20Bank"          # matched: false, near matches listed
+curl -s "$B/asx/v1/price?ticker=BHP"                        # price_aud
+curl -s "$B/dns/v1/lookup?name=example.com&record_type=A"   # has_record: true
+curl -s "$B/dns/v1/email-security?domain=gmail.com&record_type=MX"  # lookup_ok: true
+curl -s "$B/weather/v1/temperature?location=London"         # temperature_c
+curl -s "$B/registry/v1/company?company=Apple%20Inc.&jurisdiction=US"  # active: true
 ```
 
 Every route also accepts a JSON `POST` with the same fields. Each service has its own `/health`.
@@ -78,7 +99,7 @@ Every route also accepts a JSON `POST` with the same fields. Each service has it
 
 ## Engineering Highlights
 
-- 100 offline tests, with no network access. The certificate tests use locally generated expired, self-signed and wrong-host certificates.
+- 123 offline tests, with no network access. The certificate tests use locally generated expired, self-signed and wrong-host certificates.
 - All 1,065 addresses in OFAC's SDN XML are found, including those split between the main file and its overflow file.
 - A sanctions query took between 59 and 209 ms uncached on a 2-core VM (21 names, 23 December 2026).
 - Memory with all five lists loaded: about 267 MB.
@@ -94,6 +115,10 @@ src/certs.mjs            TLS checks and the address guard
 src/cve.mjs              CVE scores
 src/sanctions.mjs        list loading, refresh and screening
 src/sanctions-core.mjs   parsing, normalisation and matching
+src/asx.mjs              ASX equity quotes
+src/dns.mjs              DNS and email-security lookups
+src/weather.mjs          current temperature
+src/registry.mjs         GLEIF company registration status
 miners/                  one Telegraph descriptor per service
 test/                    offline tests
 scripts/canary.sh        checks the public endpoints from outside the host
@@ -116,3 +141,7 @@ The first start downloads about 95 MB of sanctions lists. Screening returns 503 
 - Exchange rates: European Central Bank reference rates; [Rates By Exchange Rate API](https://www.exchangerate-api.com); Coinbase and Kraken public APIs. Not trading quotes.
 - CVE data: CVE Program, NVD, CISA KEV and FIRST EPSS.
 - Sanctions data: US Treasury OFAC, UN Security Council, European Commission and UK FCDO publications. Check each publisher's terms before you redistribute the data.
+- ASX prices: Yahoo Finance public chart API. Quotes may be delayed; not investment advice.
+- DNS data: Google Public DNS and Cloudflare DNS-over-HTTPS.
+- Weather data: Open-Meteo. Geocoding by Open-Meteo.
+- Company data: GLEIF LEI records. Registration status is not legal advice.

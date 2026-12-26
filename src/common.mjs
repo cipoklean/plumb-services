@@ -4,8 +4,8 @@
 
 import { createHash } from "node:crypto";
 
-export const VERSION = "0.1.0";
-export const USER_AGENT = "plumbline-services/0.1.0 (aghaziedavid@gmail.com)";
+export const VERSION = "0.2.0";
+export const USER_AGENT = "plumbline-services/0.2.0 (aghaziedavid@gmail.com)";
 export const DEADLINE_MS = Number(process.env.REQUEST_DEADLINE_MS || 25_000);
 
 const inflight = new Map();

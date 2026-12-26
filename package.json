@@ -1,7 +1,7 @@
 {
   "name": "plumb-services",
-  "version": "0.1.0",
-  "description": "Four small independent Telegraph miner services in one zero-dependency Node process: FX rates, TLS certificate verification, CVE scores, sanctions screening.",
+  "version": "0.2.0",
+  "description": "Eight small independent Telegraph miner services in one zero-dependency Node process: FX rates, TLS certificates, CVE scores, sanctions, ASX prices, DNS, weather and corporate registry.",
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=20" },
