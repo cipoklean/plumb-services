@@ -9,6 +9,41 @@
 - **Descriptors:** [`miners/`](miners)
 - **Network:** Telegraph testnet, Ethereum Sepolia
 
+## Part I and Part II
+
+Season II ran in two parts. This repository is Part II work; nothing here is a
+re-submission of a Part I reward.
+
+### Part I — the work Part II builds on (frozen 16 Dec 2026)
+
+- The `plumbline-chain` miner (`#6355`) in [plumb](https://github.com/cipoklean/plumb):
+  deterministic validator, gas and token-supply answers with SHA-256 evidence
+  hashes, a 4-hourly cross-source audit and a paid comparative scoreboard.
+- Evaluation material and adapters in
+  [telegraph-evaluator](https://github.com/cipoklean/telegraph-evaluator): three
+  DNS-over-HTTPS truth sources, a zero-import `CRYPTO_PRICE` comparator that
+  passed the node's correctness gate and held the canonical slot on 14 Nov 2026,
+  and 149 evaluation-pool rows.
+- The three Part I MiniCheck evaluator adapters were rejected at the scoring gate
+  (`#1057` 8/15, `#1143` 14/21, `#1278` 10/21 against the 13/21 foundation) and
+  are deregistered on-chain.
+- The capped USDC purse for agents in
+  [telegraph-purse](https://github.com/cipoklean/telegraph-purse): caps checked
+  before signing, a receipt per purchase, and a second-miner check on every
+  answer that matters.
+
+### Part II — what this repository adds (from 23 Dec 2026)
+
+- Eight independent miner services, each with its own descriptor, intent set,
+  health route and evidence hash. FX, certificates, CVE scores and sanctions
+  screening registered as `#7058`–`#7061`; ASX quotes, DNS records, current
+  temperatures and corporate-registry status as `#7304`–`#7307`.
+- One zero-dependency Node process on one port, 123 offline tests, a public HTTPS
+  host and an off-host canary that checks all eight services.
+- Related Part II work in the sibling `plumb` repository: the `v0.3.0`–`v0.3.11`
+  chain-miner upgrade (wallet balance and TVL intents), the EDGAR filings
+  companion `#6392`, and the 26 Dec TVL chain-alias fix.
+
 ## Why This Matters
 
 - OFAC's SDN file held [19,635 entries](https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV) and 1,065 distinct digital-currency addresses when read on 23 December 2026. Some of those addresses only appear in a separate overflow file, so a reader that skips it misses them.
