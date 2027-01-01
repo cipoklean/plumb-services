@@ -1,8 +1,8 @@
-// server.mjs — plumb-services HTTP surface. One process, eight independent
+// server.mjs — plumb-services HTTP surface. One process, eleven independent
 // miner services mounted by prefix: /fx, /certs, /cve, /sanctions, /asx,
-// /dns, /weather and /registry. GET and strict-JSON POST on business routes;
-// unknown paths 404; wrong methods 405. Logs carry request id, path, result
-// class and latency — never raw query text.
+// /dns, /weather, /registry, /peg, /poison and /dest. GET and strict-JSON POST
+// on business routes; unknown paths 404; wrong methods 405. Logs carry request
+// id, path, result class and latency — never raw query text.
 
 import http from "node:http";
 import { randomUUID } from "node:crypto";
@@ -15,6 +15,9 @@ import { priceHandler, asxHealth } from "./asx.mjs";
 import { lookupHandler, emailSecurityHandler, dnsHealth } from "./dns.mjs";
 import { temperatureHandler, weatherHealth } from "./weather.mjs";
 import { lookupCompany, registryHealth } from "./registry.mjs";
+import { pegHandler, pegHealth } from "./peg.mjs";
+import { poisonHandler, poisonHealth } from "./poison.mjs";
+import { destHandler, destHealth } from "./dest.mjs";
 
 const PORT = Number(process.env.PORT || 8716);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -157,6 +160,43 @@ const ROUTES = [
     paramKeys: { "/registry/v1/company": ["company", "jurisdiction"] },
     health: registryHealth,
     healthExtra: () => ({ service: "plumbline-registry" }),
+  },
+  {
+    service: "peg",
+    paths: ["/peg/v1/price"],
+    healthPaths: ["/peg/health"],
+    handle: async (_p, params) => pegHandler({ stablecoin: params.stablecoin, chain: params.chain }),
+    paramKeys: { "/peg/v1/price": ["stablecoin", "chain"] },
+    health: pegHealth,
+    healthExtra: () => ({ service: "plumbline-peg" }),
+  },
+  {
+    service: "poison",
+    paths: ["/poison/v1/check"],
+    healthPaths: ["/poison/health"],
+    handle: async (_p, params) => poisonHandler({
+      address: params.address,
+      chain: params.chain,
+      intended_address: params.intended_address,
+      wallet: params.wallet,
+    }),
+    paramKeys: { "/poison/v1/check": ["address", "chain", "intended_address", "wallet"] },
+    health: poisonHealth,
+    healthExtra: () => ({ service: "plumbline-poison" }),
+  },
+  {
+    service: "dest",
+    paths: ["/dest/v1/verify"],
+    healthPaths: ["/dest/health"],
+    handle: async (_p, params) => destHandler({
+      address: params.address,
+      recipient: params.recipient,
+      chain: params.chain,
+      asset: params.asset,
+    }),
+    paramKeys: { "/dest/v1/verify": ["address", "recipient", "chain", "asset"] },
+    health: destHealth,
+    healthExtra: () => ({ service: "plumbline-dest" }),
   },
 ];
 

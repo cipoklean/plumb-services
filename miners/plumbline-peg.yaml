@@ -1,0 +1,171 @@
+version: '1'
+kind: miner
+slug: plumbline-peg
+protocol: generic
+name: Plumbline Peg — stablecoin price and peg status from public spot markets
+description: 'Stablecoin peg verification from two independent public spot markets. Coinbase and
+  Kraken are read in parallel and the median of the answers is compared with a $1 peg: under 50
+  basis points is on_peg, 50 to 200 is minor_deviation, over 200 is depegged. The answer gives the
+  price to six decimals, the deviation in basis points and the status; if both markets fail the
+  scored fields are null and the answer says why.'
+base_url: https://plumbline.158.180.57.167.sslip.io/peg
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 5
+cache_ttl_sec: 60
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/price
+  external_path: /v1/price
+  method: GET
+  description: Current USD price of a stablecoin and its distance from the $1 peg, taken as the
+    median of Coinbase and Kraken public spot prices. Accepts a symbol (USDC, USDT, DAI, PYUSD,
+    FDUSD, USDe) or a known contract address; an unknown symbol or contract is an explained
+    decline with null price and peg_status unknown.
+  intents:
+  - STABLECOIN_PEG_VERIFY_GENERAL
+  params:
+    query:
+      required:
+      - name: stablecoin
+        type: string
+        intents:
+        - '*'
+        description: Stablecoin symbol such as USDC, USDT, DAI, PYUSD, FDUSD or USDe, or a known
+          contract address. Preserve the caller's symbol or address unchanged.
+      optional:
+      - name: chain
+        type: string
+        intents:
+        - '*'
+        description: Chain context when a contract address is given, such as ethereum, base,
+          polygon, arbitrum or optimism. Optional for a symbol.
+input_schema:
+  type: object
+  properties:
+    stablecoin:
+      type: string
+      description: Stablecoin symbol or known contract address.
+      minLength: 2
+      maxLength: 128
+    chain:
+      type: string
+      description: Chain name or EIP-155 chain id.
+      enum:
+      - ethereum
+      - base
+      - polygon
+      - arbitrum
+      - optimism
+      - sepolia
+  required:
+  - stablecoin
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One sentence with the value, the peg distance, the status and the source.
+    price_usd:
+      type:
+      - number
+      - 'null'
+      description: Median spot price in US dollars, six decimals, or null when no source answered.
+    deviation_bps:
+      type:
+      - number
+      - 'null'
+      description: Absolute distance from $1 in basis points, two decimals.
+    peg_status:
+      type: string
+      description: on_peg under 50 bps, minor_deviation from 50 to 200, depegged above 200, unknown
+        when no price was read.
+      enum:
+      - on_peg
+      - minor_deviation
+      - depegged
+      - unknown
+    summary:
+      type: string
+      description: One-sentence summary of the price and status, or why it is unknown.
+    confidence:
+      type: number
+      description: 0 to 1.
+      minimum: 0
+      maximum: 1
+    reason:
+      type: string
+      description: How the value was reached, or why it was declined.
+    signal_status:
+      type: string
+      description: ok, not_served or error.
+      enum:
+      - ok
+      - not_served
+      - error
+    as_of:
+      type: string
+      description: ISO 8601 time of the answer.
+    stablecoin:
+      type: string
+      description: Symbol the request resolved to.
+    chain:
+      type:
+      - string
+      - 'null'
+      description: Chain context supplied by the caller.
+    contract:
+      type:
+      - string
+      - 'null'
+      description: Known contract address for the symbol on that chain, when one is known.
+    sources:
+      type: array
+      description: Each source that answered, with its own price.
+      items:
+        type: object
+    source_failures:
+      type: array
+      description: Sources that failed, with the reason.
+      items:
+        type: object
+    evidence_sha256:
+      type: string
+      description: SHA-256 of the evidence behind the answer.
+  required:
+  - answer
+  - price_usd
+  - peg_status
+  - signal_status
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - STABLECOIN_PEG_VERIFY_GENERAL
+intent_mapping:
+  STABLECOIN_PEG_VERIFY_GENERAL:
+    endpoint: /v1/price
+    input:
+      stablecoin:
+        from: stablecoin
+      chain:
+        from: chain
+    output:
+      price_usd:
+        path: price_usd
+        unit: USD
+      deviation_bps:
+        path: deviation_bps
+        unit: basis points
+      peg_status:
+        path: peg_status
+      summary:
+        path: summary

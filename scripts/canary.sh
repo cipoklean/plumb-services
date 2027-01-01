@@ -23,4 +23,7 @@ check "dns NXDOMAIN"             "/dns/v1/lookup?name=does-not-exist-plumbline-2
 check "email security MX"        "/dns/v1/email-security?domain=gmail.com&record_type=MX"    '.lookup_ok==true'
 check "weather London"           "/weather/v1/temperature?location=London"                    '.signal_status=="ok" and .temperature_c>-30 and .temperature_c<50'
 check "registry Apple"           "/registry/v1/company?company=Apple%20Inc.&jurisdiction=US"  '.active==true and (.legal_name|test("Apple"))'
+check "peg USDC"                 "/peg/v1/price?stablecoin=USDC"                              '.signal_status=="ok" and .peg_status=="on_peg" and .price_usd>0.95 and .price_usd<1.05'
+check "poison look-alike"        "/poison/v1/check?address=0xD8DA6Bf200000000000000000000000000A96045&intended_address=0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045&chain=ethereum" '.poisoned==true and (.signals|index("different_address")!=null)'
+check "dest vitalik.eth"         "/dest/v1/verify?address=0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045&recipient=vitalik.eth&chain=ethereum" '.verified==true and (.resolved_address|test("^0xd8da6bf26964af9d7eed9e03e53415d37aa96045$"))'
 echo "canary: $fail failed"; [ "$fail" -eq 0 ]

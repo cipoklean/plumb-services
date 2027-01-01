@@ -1,0 +1,186 @@
+version: '1'
+kind: miner
+slug: plumbline-dest
+protocol: generic
+name: Plumbline Dest — payment destination verification with checksum, ENS and code
+description: 'Verifies a payment destination on an EVM chain. The address must be a well-formed
+  20-byte value with a valid EIP-55 checksum; an ENS name is resolved directly against the ENS
+  registry on Ethereum and compared; eth_getCode decides whether the destination is a contract,
+  including EIP-7702 delegation. A token sent to its own contract, a burn address, a name that
+  cannot be resolved and a mismatch with the recipient are never verified.'
+base_url: https://plumbline.158.180.57.167.sslip.io/dest
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 5
+cache_ttl_sec: 60
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/verify
+  external_path: /v1/verify
+  method: GET
+  description: Check that an address is the right payment destination for a recipient on a chain.
+    The recipient may be an ENS name, an address or a listed stablecoin symbol; the address is
+    validated, checksummed and read with eth_getCode. Verified is true only when the address matches
+    what the recipient resolves to and is valid on that chain.
+  intents:
+  - PAYMENT_DESTINATION_VERIFY_GENERAL
+  params:
+    query:
+      required:
+      - name: address
+        type: string
+        intents:
+        - '*'
+        description: Destination address, 0x followed by 40 hex characters.
+      - name: recipient
+        type: string
+        intents:
+        - '*'
+        description: 'Who the address should belong to: an ENS name such as vitalik.eth, an address,
+          or a listed stablecoin symbol. Preserve it unchanged.'
+      - name: chain
+        type: string
+        intents:
+        - '*'
+        description: Chain such as ethereum, base, polygon, arbitrum or optimism.
+      optional:
+      - name: asset
+        type: string
+        intents:
+        - '*'
+        description: Token symbol or contract that will be sent, used to flag a transfer to the
+          token contract itself.
+input_schema:
+  type: object
+  properties:
+    address:
+      type: string
+      description: 0x-prefixed 20-byte destination address.
+      pattern: ^0x[0-9a-fA-F]{40}$
+    recipient:
+      type: string
+      description: ENS name, address or listed stablecoin symbol.
+      minLength: 2
+      maxLength: 200
+    chain:
+      type: string
+      description: EVM chain name.
+      enum:
+      - ethereum
+      - sepolia
+      - base
+      - polygon
+      - arbitrum
+      - optimism
+      - bsc
+      - avalanche
+      - gnosis
+      - linea
+      - scroll
+    asset:
+      type: string
+      description: Token symbol or contract to be sent.
+      maxLength: 128
+  required:
+  - address
+  - recipient
+  - chain
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One sentence stating the decision and why.
+    verified:
+      type:
+      - boolean
+      - 'null'
+      description: True only when the address matches the resolved recipient, has a valid checksum
+        and is not a burn address or token contract.
+    is_contract:
+      type:
+      - boolean
+      - 'null'
+      description: True when eth_getCode returned contract code; an EIP-7702 delegation is reported
+        separately and is not a contract.
+    checksum_valid:
+      type: boolean
+      description: EIP-55 checksum result, or true when the address is all lower or all upper case.
+    resolved_address:
+      type:
+      - string
+      - 'null'
+      description: What the recipient resolved to, lower case, or null when it did not resolve.
+    resolution:
+      type: string
+      description: How the recipient was resolved, such as ens, address, token or name.
+    delegated_to:
+      type:
+      - string
+      - 'null'
+      description: EIP-7702 delegation target when the address delegates its code.
+    summary:
+      type: string
+      description: One-sentence explanation of the decision.
+    confidence:
+      type: number
+      description: 0 to 1.
+      minimum: 0
+      maximum: 1
+    reason:
+      type: string
+      description: How the decision was reached, or why it was declined.
+    signal_status:
+      type: string
+      description: ok, not_served or error.
+      enum:
+      - ok
+      - not_served
+      - error
+    as_of:
+      type: string
+      description: ISO 8601 time of the answer.
+    evidence_sha256:
+      type: string
+      description: SHA-256 of the evidence behind the answer.
+  required:
+  - answer
+  - verified
+  - is_contract
+  - signal_status
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - PAYMENT_DESTINATION_VERIFY_GENERAL
+intent_mapping:
+  PAYMENT_DESTINATION_VERIFY_GENERAL:
+    endpoint: /v1/verify
+    input:
+      address:
+        from: address
+      recipient:
+        from: recipient
+      chain:
+        from: chain
+      asset:
+        from: asset
+    output:
+      verified:
+        path: verified
+        unit: boolean
+      is_contract:
+        path: is_contract
+        unit: boolean
+      resolved_address:
+        path: resolved_address
+      summary:
+        path: summary

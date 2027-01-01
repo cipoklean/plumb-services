@@ -1,0 +1,175 @@
+version: '1'
+kind: miner
+slug: plumbline-poison
+protocol: generic
+name: Plumbline Poison — address-poisoning look-alike detection
+description: 'Checks whether an address is a poisoning look-alike: it shares the first four and
+  last four hex characters of an intended address but is a different address. With a wallet it also
+  reads recent transfers from a free public explorer and lists look-alike counterparties, zero-value
+  transfers and dust. Without an intended address or a wallet nothing can match, and the answer says
+  so instead of guessing.'
+base_url: https://plumbline.158.180.57.167.sslip.io/poison
+docs:
+  repository: https://github.com/cipoklean/plumb-services
+rate_limit_per_sec: 5
+cache_ttl_sec: 60
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+- path: /v1/check
+  external_path: /v1/check
+  method: GET
+  description: Compare an address with the intended address and optionally scan a wallet's recent
+    transfers for look-alike counterparties and zero-value or dust transfers. The scored answer is
+    false when there is no intended address to compare, with the reason in the summary.
+  intents:
+  - ADDRESS_POISONING_DETECTION_GENERAL
+  params:
+    query:
+      required:
+      - name: address
+        type: string
+        intents:
+        - '*'
+        description: Full 20-byte address to check, 0x followed by 40 hex characters. Shortened
+          addresses are refused.
+      - name: chain
+        type: string
+        intents:
+        - '*'
+        description: Chain such as ethereum, base, polygon, arbitrum, optimism, bsc, avalanche or
+          gnosis.
+      optional:
+      - name: intended_address
+        type: string
+        intents:
+        - '*'
+        description: The address the caller meant to use. Preserve it unchanged.
+      - name: wallet
+        type: string
+        intents:
+        - '*'
+        description: Wallet address whose recent transfers should be scanned for look-alikes and
+          dust.
+input_schema:
+  type: object
+  properties:
+    address:
+      type: string
+      description: 0x-prefixed 20-byte address.
+      pattern: ^0x[0-9a-fA-F]{40}$
+    chain:
+      type: string
+      description: EVM chain name.
+      enum:
+      - ethereum
+      - sepolia
+      - base
+      - polygon
+      - arbitrum
+      - optimism
+      - bsc
+      - avalanche
+      - gnosis
+      - linea
+      - scroll
+    intended_address:
+      type: string
+      description: The address the caller meant to use.
+      pattern: ^0x[0-9a-fA-F]{40}$
+    wallet:
+      type: string
+      description: Wallet whose recent transfers are scanned.
+      pattern: ^0x[0-9a-fA-F]{40}$
+  required:
+  - address
+  - chain
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One sentence stating the decision and why.
+    poisoned:
+      type:
+      - boolean
+      - 'null'
+      description: True only when the address shares the first four and last four characters of the
+        intended address but is different.
+    matched_address:
+      type:
+      - string
+      - 'null'
+      description: The intended address, or the look-alike counterparty found in the wallet scan.
+    signals:
+      type: array
+      description: The evidence found, such as same_first4, lookalike_counterparty or dust_transfer.
+      items:
+        type: string
+    summary:
+      type: string
+      description: One-sentence explanation of the decision.
+    confidence:
+      type: number
+      description: 0 to 1.
+      minimum: 0
+      maximum: 1
+    reason:
+      type: string
+      description: How the decision was reached, or why it was declined.
+    signal_status:
+      type: string
+      description: ok, not_served or error.
+      enum:
+      - ok
+      - not_served
+      - error
+    as_of:
+      type: string
+      description: ISO 8601 time of the answer.
+    wallet_scan:
+      type:
+      - string
+      - 'null'
+      description: Explorer used for the wallet scan, or null when no wallet was given.
+    evidence_sha256:
+      type: string
+      description: SHA-256 of the evidence behind the answer.
+  required:
+  - answer
+  - poisoned
+  - signal_status
+errors:
+  message_path: error
+  status_path: signal_status
+  success_values:
+  - ok
+semantics:
+  signal_mapping:
+    label_field: answer
+    confidence_field: confidence
+    reason_field: reason
+  supported_intents:
+  - ADDRESS_POISONING_DETECTION_GENERAL
+intent_mapping:
+  ADDRESS_POISONING_DETECTION_GENERAL:
+    endpoint: /v1/check
+    input:
+      address:
+        from: address
+      chain:
+        from: chain
+      intended_address:
+        from: intended_address
+      wallet:
+        from: wallet
+    output:
+      poisoned:
+        path: poisoned
+        unit: boolean
+      matched_address:
+        path: matched_address
+      signals:
+        path: signals
+      summary:
+        path: summary

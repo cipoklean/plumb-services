@@ -4,8 +4,8 @@
 
 import { createHash } from "node:crypto";
 
-export const VERSION = "0.2.0";
-export const USER_AGENT = "plumbline-services/0.2.0 (aghaziedavid@gmail.com)";
+export const VERSION = "0.3.0";
+export const USER_AGENT = "plumbline-services/0.3.0 (aghaziedavid@gmail.com)";
 export const DEADLINE_MS = Number(process.env.REQUEST_DEADLINE_MS || 25_000);
 
 const inflight = new Map();
@@ -19,12 +19,13 @@ export class HttpError extends Error {
   }
 }
 
-async function oneFetch(url, { timeoutMs = 8000, headers = {}, method = "GET" } = {}) {
+async function oneFetch(url, { timeoutMs = 8000, headers = {}, method = "GET", body } = {}) {
   // AbortSignal.timeout stays armed until the BODY is consumed, not just the
   // headers — clearing a manual timer at response arrival let slow bodies
   // hang forever.
   return fetch(url, {
     method,
+    body,
     signal: AbortSignal.timeout(timeoutMs),
     redirect: "follow",
     headers: { "user-agent": USER_AGENT, accept: "*/*", ...headers },
